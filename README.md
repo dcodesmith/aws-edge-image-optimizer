@@ -2,7 +2,7 @@
 
 Reusable CloudFront + Lambda@Edge image optimization CDN deployed via AWS CDK.
 
-This is built for use in Triply on both mobile and web applications
+This is built for use in Triply on both mobile and web applications.
 
 ## Why We Built This
 
