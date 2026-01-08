@@ -1,0 +1,26 @@
+{
+  "name": "image-cdn-infrastructure",
+  "version": "1.0.0",
+  "description": "Reusable CloudFront + Lambda@Edge image optimization CDN",
+  "scripts": {
+    "build": "tsc && pnpm run build:lambda",
+    "build:lambda": "cd lambda/image-resize && pnpm install && pnpm run build",
+    "watch": "tsc -w",
+    "cdk": "cdk",
+    "deploy": "pnpm run build && npx cdk deploy",
+    "destroy": "npx cdk destroy",
+    "diff": "npx cdk diff",
+    "synth": "pnpm run build && npx cdk synth"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "aws-cdk": "^2.170.0",
+    "dotenv": "^17.2.3",
+    "typescript": "~5.6.0"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.170.0",
+    "constructs": "^10.0.0",
+    "source-map-support": "^0.5.21"
+  }
+}
