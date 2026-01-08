@@ -6,11 +6,6 @@ import type {
 } from "aws-lambda";
 import sharp from "sharp";
 
-// Hardcoded bucket info (Lambda@Edge doesn't support environment variables)
-// These should match your actual bucket configuration
-const S3_BUCKET_NAME = "s3-car-rentals-dev-bucket";
-const S3_BUCKET_REGION = "eu-west-2";
-
 // Security: Allowed dimensions to prevent abuse
 const ALLOWED_WIDTHS = [
 	320, 400, 440, 480, 640, 800, 1024, 1200, 1600,
@@ -93,29 +88,45 @@ function getContentType(format: OutputFormat): string {
 }
 
 /**
- * Extract bucket name and region from CloudFront origin
- * Falls back to hardcoded values if extraction fails
+ * Extract bucket name and region from CloudFront origin domain
+ *
+ * Supports regional endpoints: bucket-name.s3.region.amazonaws.com
+ * The CDK stack configures the origin to use this format.
+ *
+ * @throws Error if bucket info cannot be extracted from the origin domain
  */
 function extractBucketInfo(request: CloudFrontRequest): {
 	bucketName: string;
 	bucketRegion: string;
 } {
-	// Try to extract from origin domain (e.g., bucket-name.s3.region.amazonaws.com)
 	const originDomain = request.origin?.s3?.domainName || "";
-	const match = /^([^.]+)\.s3\.([^.]+)\.amazonaws\.com$/.exec(originDomain);
 
-	if (match) {
+	if (!originDomain) {
+		throw new Error(
+			"Unable to extract bucket info: origin domain is missing. " +
+				"Expected format: bucket-name.s3.region.amazonaws.com",
+		);
+	}
+
+	// Match regional endpoint: bucket-name.s3.region.amazonaws.com
+	// The CDK stack sets the origin domain to this format
+	const regionalMatch = /^([^.]+)\.s3\.([^.]+)\.amazonaws\.com$/.exec(
+		originDomain,
+	);
+
+	if (regionalMatch) {
 		return {
-			bucketName: match[1],
-			bucketRegion: match[2],
+			bucketName: regionalMatch[1],
+			bucketRegion: regionalMatch[2],
 		};
 	}
 
-	// Fallback to hardcoded values
-	return {
-		bucketName: S3_BUCKET_NAME,
-		bucketRegion: S3_BUCKET_REGION,
-	};
+	// If regex doesn't match, throw an error instead of silently using wrong values
+	throw new Error(
+		`Unable to extract bucket info from origin domain: "${originDomain}". ` +
+			`Expected format: bucket-name.s3.region.amazonaws.com. ` +
+			`This indicates a misconfiguration in the CloudFront distribution.`,
+	);
 }
 
 /**
