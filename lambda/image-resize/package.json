@@ -1,0 +1,24 @@
+{
+  "name": "image-resize-lambda",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Lambda@Edge function for image resizing",
+  "main": "index.js",
+  "scripts": {
+    "clean": "rm -rf dist",
+    "compile": "tsc",
+    "copy-deps": "cp package.json dist/",
+    "install-deps": "cd dist && npm install --omit=dev --no-optional && npm install --no-save --force @img/sharp-linux-x64@0.33.5 @img/sharp-libvips-linux-x64@1.0.4",
+    "build": "pnpm run clean && pnpm run compile && pnpm run copy-deps && pnpm run install-deps"
+  },
+  "dependencies": {
+    "sharp": "^0.33.0",
+    "detect-libc": "^2.0.3",
+    "@aws-sdk/client-s3": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.0",
+    "@types/node": "^20.0.0",
+    "typescript": "~5.6.0"
+  }
+}

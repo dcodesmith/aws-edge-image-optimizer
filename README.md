@@ -82,8 +82,17 @@ cd lambda/image-resize && npm install && cd ../..
 npx cdk bootstrap
 
 # Deploy
-npx cdk deploy -c imageBucketName=your-s3-bucket-name
+npx cdk deploy \
+  -c imageBucketName={imageBucketName} \
+  -c imageBucketRegion=your-bucket-region
+
+# Example for a bucket in eu-west-2 (London):
+npx cdk deploy \
+  -c imageBucketName={imageBucketName} \
+  -c imageBucketRegion=eu-west-2
 ```
+
+**Note:** The `imageBucketRegion` parameter is required and must match the region where your S3 bucket is located. This is necessary because the CloudFront stack is deployed to `us-east-1` (required for Lambda@Edge), but your bucket may be in a different region.
 
 ## Usage in Your App
 
@@ -120,16 +129,6 @@ The original high-resolution images are never modified. We serve the right size 
 
 Quality 80 is visually indistinguishable from 100 for most users, but ~70% smaller file size.
 
-## Costs (Usage-Based)
-
-You only pay for what you use. Zero traffic = $0.
-
-| Traffic | Estimated Cost |
-|---------|---------------|
-| 10K page views/month | ~$0.50 |
-| 50K page views/month | ~$2.70 |
-| 100K page views/month | ~$5.00 |
-
 ## Commands
 
 ```bash
@@ -139,6 +138,39 @@ npm run diff     # Preview changes
 npm run synth    # Generate CloudFormation template
 ```
 
+## Development
+
+### Lambda Function Build Process
+
+The Lambda@Edge function is written in TypeScript and compiled to JavaScript before deployment.
+
+**Directory Structure:**
+```
+lambda/image-resize/
+├── index.ts          # TypeScript source code
+├── package.json      # Dependencies
+├── tsconfig.json     # TypeScript config
+└── dist/             # Build output (gitignored)
+    ├── index.js      # Compiled JavaScript (deployed)
+    ├── node_modules/ # Production dependencies
+    └── package.json  # Copied from root
+```
+
+**Build Steps:**
+1. `pnpm run clean` - Removes previous build
+2. `pnpm run compile` - Compiles TypeScript → JavaScript
+3. `pnpm run copy-deps` - Copies package.json to dist/
+4. `pnpm run install-deps` - Installs production dependencies in dist/
+
+**What Gets Deployed:**
+- ✅ `dist/index.js` - Compiled JavaScript
+- ✅ `dist/node_modules/` - Production dependencies only
+- ✅ `dist/package.json` - Package metadata
+- ❌ `index.ts` - TypeScript source (excluded)
+- ❌ Dev dependencies - Not needed in Lambda
+
+The CDK stack references `lambda/image-resize/dist/` ensuring only compiled code is deployed.
+
 ## Security
 
 | Measure | Implementation |
@@ -147,3 +179,26 @@ npm run synth    # Generate CloudFormation template
 | Input validation | Only allowed widths, clamped quality |
 | HTTPS only | Viewer protocol redirect |
 | Graceful fallback | Returns original on error |
+
+## Important: S3 Bucket Policy Setup
+
+**⚠️ After deploying, you must manually add the bucket policy** to allow CloudFront to access your S3 bucket.
+
+The deployment outputs a JSON policy statement that needs to be added to your S3 bucket's bucket policy. This is required because CDK cannot automatically update policies on imported (existing) buckets.
+
+**Quick Setup:**
+```bash
+# Run the helper script (updates the bucket policy automatically)
+./add-bucket-policy.sh
+```
+
+**Manual Setup:**
+1. Go to AWS S3 Console → Your bucket → Permissions → Bucket Policy
+2. Copy the policy statement from the CDK deployment outputs (`ImageCdn.BucketPolicyStatement`)
+3. Add it to your bucket policy's `Statement` array
+4. Save the policy
+
+**Why this is needed:**
+- CloudFront uses Origin Access Control (OAC) to securely access your S3 bucket
+- The bucket policy must explicitly allow CloudFront service to read objects
+- Without this policy, you'll get 503 errors when accessing images via CloudFront

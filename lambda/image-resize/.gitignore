@@ -1,0 +1,9 @@
+# Build output
+dist/
+index.js
+
+# Dependencies
+node_modules/
+
+# Lockfile (optional - some prefer to commit this)
+# pnpm-lock.yaml
